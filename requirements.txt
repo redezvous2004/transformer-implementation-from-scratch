@@ -1,0 +1,5 @@
+torch>=2.4
+safetensors
+spacy>=3.7
+sacrebleu>=2.4
+numpy
