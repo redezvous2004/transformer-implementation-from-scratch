@@ -126,8 +126,11 @@ class DecoderLayer(nn.Module):
 
 class Transformer(nn.Module):
     def __init__(self, source_vocab: int, target_vocab: int, d_model: int = 512, layers: int = 6, heads: int = 8,
-                 d_ff: int = 2048, dropout: float = 0.1, max_length: int = 200) -> None:
+                 d_ff: int = 2048, dropout: float = 0.1, max_length: int = 200, shared: bool = False) -> None:
+        """`shared`: one table for the source embedding, the target embedding and the output layer (section 3.4 of the paper)."""
         super().__init__()
+        if shared and source_vocab != target_vocab:
+            raise ValueError("a shared embedding needs the same vocabulary on both sides")
         self.source_embedding = nn.Embedding(source_vocab, d_model)
         self.target_embedding = nn.Embedding(target_vocab, d_model)
         self.position = PositionalEncoding(d_model, dropout, max_length)
@@ -136,6 +139,9 @@ class Transformer(nn.Module):
         self.encoder_norm = nn.LayerNorm(d_model, eps=1e-6)
         self.decoder_norm = nn.LayerNorm(d_model, eps=1e-6)
         self.generator = nn.Linear(d_model, target_vocab)
+        if shared:
+            self.target_embedding.weight = self.generator.weight = self.source_embedding.weight
+            nn.init.normal_(self.source_embedding.weight, std=d_model ** -0.5)  # the embeddings are multiplied by sqrt(D) later
 
     def encode(self, source: Tensor, source_mask: Tensor) -> Tensor:
         x = self.position(self.source_embedding(source))
