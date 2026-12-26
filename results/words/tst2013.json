@@ -1,0 +1,9 @@
+{
+  "test_set": "tst2013",
+  "sentences": 1268,
+  "beams": 5,
+  "bleu": 26.74,
+  "bleu_cased": 26.41,
+  "brevity_penalty": 0.933,
+  "seconds": 104.4
+}

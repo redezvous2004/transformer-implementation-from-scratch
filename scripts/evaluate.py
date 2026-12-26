@@ -2,10 +2,11 @@
 
     python scripts/evaluate.py checkpoint/ data/tst2013.en data/tst2013.vi --output results/tst2013.json
 
-The model writes lower case without most punctuation, because its training text was cleaned that way. Two scores are reported so the
-number cannot be misread:
-  * bleu            - reference only un-escaped and lower-cased; the model is charged for the punctuation it never learned.
-  * bleu_normalised - reference passed through the same cleaning as the training text.
+Scores:
+  * bleu            - everything in lower case. The only one that compares the two kinds of models.
+  * bleu_cased      - capitals count. Only for the models of scripts/train.py, which write them.
+  * bleu_normalised - the reference goes through the cleaning of the notebook's training text (lower case, most punctuation removed).
+                      Only for the released model, which writes that way.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from transformer.text import tokenize, unescape  # noqa: E402
-from transformer.translator import Translator  # noqa: E402
+from transformer.translator import SubwordText, Translator  # noqa: E402
 
 
 def main() -> None:
@@ -47,9 +48,12 @@ def main() -> None:
 
     # tokenize="none": the IWSLT files are already split into words
     plain = sacrebleu.corpus_bleu([unescape(o).lower() for o in output], [[unescape(html.unescape(r)).lower() for r in reference]])
-    cleaned = sacrebleu.corpus_bleu(output, [[" ".join(tokenize(r)) for r in reference]], tokenize="none", force=True)
+    if isinstance(translator.text, SubwordText):
+        name, other = "bleu_cased", sacrebleu.corpus_bleu(output, [[html.unescape(r) for r in reference]], tokenize="none", force=True)
+    else:
+        name, other = "bleu_normalised", sacrebleu.corpus_bleu(output, [[" ".join(tokenize(r)) for r in reference]], tokenize="none", force=True)
     result = {"test_set": args.source.stem, "sentences": len(source), "beams": args.beams, "bleu": round(plain.score, 2),
-              "bleu_normalised": round(cleaned.score, 2), "brevity_penalty": round(cleaned.bp, 3), "seconds": round(seconds, 1)}
+              name: round(other.score, 2), "brevity_penalty": round(other.bp, 3), "seconds": round(seconds, 1)}
     print(json.dumps(result))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
